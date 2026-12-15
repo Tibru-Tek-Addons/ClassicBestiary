@@ -22,6 +22,8 @@ frame:SetScript("OnEvent", function(self, _, loadedAddon)
         elseif message:match("^%s*status%s*$") then
             local version, build, _, interface = GetBuildInfo()
             print(string.format(L.STATUS, version, build, tostring(interface), manifest.db2.build))
+        elseif message:match("^%s*trace%s*$") then
+            CB.ToggleCombatTrace()
         else
             CB.OpenSettings()
         end

@@ -11,6 +11,7 @@ local defaults = {
     fontStyle = "default",
     debugIDs = false,
     debugDetails = false,
+    enabledInInstances = true,
 }
 local modes = { spells = true, spells_compact = true, effects = true, effects_compact = true }
 local expansions = { ctrl = true, shift = true, alt = true, never = true, always = true }
@@ -139,6 +140,7 @@ function CB.InitializeConfig()
     local fontStyle = saved.fontStyle
     local debugIDs = saved.debugIDs
     local debugDetails = saved.debugDetails
+    local enabledInInstances = saved.enabledInInstances
 
     -- Retain table identity: registered Settings controls hold this table directly.
     for key in pairs(saved) do
@@ -153,6 +155,7 @@ function CB.InitializeConfig()
     saved.fontStyle = type(fontStyle) == "string" and fontStyles[fontStyle] and fontStyle or defaults.fontStyle
     saved.debugIDs = BooleanValue(debugIDs, defaults.debugIDs)
     saved.debugDetails = BooleanValue(debugDetails, defaults.debugDetails)
+    saved.enabledInInstances = BooleanValue(enabledInInstances, defaults.enabledInInstances)
     ClassicBestiaryCfg = saved
     CB.config = saved
     return saved
@@ -261,10 +264,11 @@ end
 
 local mainKeys = { "enabled", "mode" }
 local afterFontKeys = { "expansion", "reminder", "ignoreFriendly" }
-local debugKeys = { "debugIDs", "debugDetails" }
+local debugKeys = { "debugIDs", "debugDetails", "enabledInInstances" }
 
--- GameTooltip has no maximum-width API. Only oversized static previews need
--- explicit cell wrapping and row heights; ordinary native layout stays intact.
+-- Only oversized static previews need explicit cell wrapping and row heights.
+-- Live unit tooltips use the native minimum-width pair instead; ordinary native
+-- layout stays intact for both.
 local function LimitPreviewWidth(tooltip, maximumWidth)
     if tooltip:GetWidth() <= maximumWidth and not tooltip.widthLimited then return end
     tooltip.widthLimited = true
@@ -347,11 +351,12 @@ local function LayoutPanel()
     panel.DebugSection:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 16, 16)
     panel.DebugSection:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -16, 16)
     local debugWidth = panel.DebugSection:GetWidth()
-    local debugColumnWidth = math.max(1, math.floor((debugWidth - 16) / 2))
+    local debugGap = 16
+    local debugColumnWidth = math.max(1, math.floor((debugWidth - (#debugKeys - 1) * debugGap) / #debugKeys))
     local debugHeight = 0
     for index, key in ipairs(debugKeys) do
         debugHeight = math.max(debugHeight, LayoutControl(
-            panel.Controls[key], panel.DebugSection, (index - 1) * (debugColumnWidth + 16), 36, debugColumnWidth
+            panel.Controls[key], panel.DebugSection, (index - 1) * (debugColumnWidth + debugGap), 36, debugColumnWidth
         ))
     end
     for _, key in ipairs(debugKeys) do
@@ -475,6 +480,7 @@ function CB.RegisterSettings()
     RegisterSetting(panel.Options, "ignoreFriendly", L.OPTION_IGNORE_FRIENDLY, L.OPTION_IGNORE_FRIENDLY_HELP)
     RegisterSetting(panel.DebugSection, "debugIDs", L.OPTION_DEBUG_IDS, L.OPTION_DEBUG_IDS_HELP)
     RegisterSetting(panel.DebugSection, "debugDetails", L.OPTION_DEBUG_DETAILS, L.OPTION_DEBUG_DETAILS_HELP)
+    RegisterSetting(panel.DebugSection, "enabledInInstances", L.OPTION_ENABLED_IN_INSTANCES, L.OPTION_ENABLED_IN_INSTANCES_HELP)
     Settings.RegisterAddOnCategory(category)
     return category
 end
