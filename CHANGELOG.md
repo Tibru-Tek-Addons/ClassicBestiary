@@ -1,5 +1,12 @@
 # Classic Bestiary
 
+## 2.0.20270101
+
+- Updated Forever raid and dungeon tooltips, restored missing abilities, and removed unrelated player effects.
+- Ability details now expand and collapse without moving the cursor in combat and instances.
+- Fixed missing creature abilities after reloading the UI inside an instance.
+- Added Bellowing Roar, Berserk and Engulfing Flames to Onyxia’s tooltip.
+
 ## 2.0.20261215
 
 - Show creature abilities inside instances.

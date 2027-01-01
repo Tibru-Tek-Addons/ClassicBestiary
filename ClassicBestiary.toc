@@ -2,7 +2,7 @@
 ## Title: Classic Bestiary
 ## Notes: Display creature ability details in tooltips
 ## Author: Tibru Tek
-## Version: 2.0.20261215
+## Version: 2.0.20270101
 ## IconTexture: Interface\AddOns\ClassicBestiary\bestiary.tga
 ## OptionalDeps: Questie
 ## Category: Combat
@@ -16,7 +16,7 @@
 ## Category-ruRU: Бой
 ## Category-zhCN: 战斗
 ## Category-zhTW: 戰鬥
-## SavedVariables: ClassicBestiaryCfg
+## SavedVariables: ClassicBestiaryCfg, ClassicBestiaryNameCache
 ## AllowLoadGameType: forever, camelot, vanilla
 
 Data\Forever.lua [AllowLoadGameType forever, camelot]

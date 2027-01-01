@@ -11,8 +11,6 @@ Classic Bestiary can be downloaded and installed from:
 - [CurseForge](https://www.curseforge.com/wow/addons/classicbestiary)
 - [GitHub](https://github.com/Tibru-Tek-Addons/ClassicBestiary/releases/latest)
 
-More locations coming soon.
-
 ## Screenshots
 ![Collapsed tooltip showing spells](screenshots/tooltip_spells.png)
 ![Expanded tooltip](screenshots/tooltip_expanded.png)
@@ -36,10 +34,7 @@ Expanded details are the same in every mode. You can change the details modifier
 key, show details always or never, hide friendly creatures, or turn tooltip
 information off.
 
-In combat, spell details load gradually while you hover. The tooltip stays
-collapsed until the details are ready and you request them. On Forever, if a
-world or restricted tooltip doesn't update while you hold the key, move the
-cursor off the creature and hover it again while holding the key.
+If details take a moment to load, keep holding your details key while you hover.
 
 The panel includes a preview with several example creatures. Change the example
 or hold your details key to see how the display will look. Your preview creature
@@ -84,14 +79,4 @@ In settings, **Debug** offers these options:
 - **Show diagnostic details** reveals additional warnings about unavailable spell
   descriptions, uncertain variants and incomplete information.
 - **Enable in instances** is checked by default. Uncheck it to hide Bestiary
-  rows in instances. The game's tooltip and the settings preview stay enabled.
-  If an open tooltip doesn't update immediately, move the cursor away and back.
-
-The two diagnostic displays are off by default. If a description is temporarily
-unavailable, allow the game time to load it. To restore defaults, use `/bestiary reset`.
-
-Use **`/bestiary trace`** to toggle combat performance tracing for this session.
-Starting with your next combat, Bestiary counts mouseover changes and prints a
-timing summary to chat when combat ends. The report counts calls by spell API
-and groups their durations into microsecond ranges. Time spent waiting for
-load results is reported separately. Use the same command to stop tracing.
+  rows in dungeons and raids.

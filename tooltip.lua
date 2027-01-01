@@ -1455,7 +1455,41 @@ local function abilities(npcID, detailed, matchDiagnostic)
     if CB.config.reminder and modifier and not detailed then line(string.format(L.DETAILS_HINT, modifier), true) end
 end
 
+local NAME_CACHE_SCHEMA = 1
 local npcNames = {}
+local namesComplete = false
+
+local function usableName(name)
+    return not issecretvalue(name) and type(name) == "string" and name ~= ""
+        and name ~= UNKNOWNOBJECT and name ~= UNKNOWN and name ~= RETRIEVING_DATA
+end
+
+local function restoreInstanceNames()
+    if not structuredTooltips or not CB.instanceNPCs then return end
+    local _, build = GetBuildInfo()
+    local locale = GetLocale()
+    local saved = ClassicBestiaryNameCache
+    if type(saved) == "table" and saved.schema == NAME_CACHE_SCHEMA
+        and saved.project == WOW_PROJECT_ID and saved.build == build
+        and saved.locale == locale and type(saved.names) == "table" then
+        -- Keep only current roster IDs. An addon update can add or remove
+        -- candidates without changing the client's localized names.
+        namesComplete = true
+        for _, candidates in pairs(CB.instanceNPCs) do
+            for _, id in ipairs(candidates) do
+                local name = saved.names[id]
+                if usableName(name) then npcNames[id] = name
+                else namesComplete = false end
+            end
+        end
+    end
+    -- The outdoor probe writes directly into the account-wide saved table.
+    ClassicBestiaryNameCache = {
+        schema = NAME_CACHE_SCHEMA, project = WOW_PROJECT_ID, build = build,
+        locale = locale, names = npcNames,
+    }
+end
+
 local function creatureName(npcID)
     local cached = npcNames[npcID]
     if cached then return cached end
@@ -1463,23 +1497,21 @@ local function creatureName(npcID)
         return nil
     end
     local data = C_TooltipInfo.GetHyperlink(string.format("unit:Creature-0-0-0-0-%d-0000000000", npcID))
-    local first = data and not issecretvalue(data) and data.lines and data.lines[1]
-    if first and not issecretvalue(first) then
-        if first.leftText == nil and TooltipUtil and TooltipUtil.SurfaceArgs then
-            pcall(TooltipUtil.SurfaceArgs, first)
-        end
-        local name = first.leftText
-        if not issecretvalue(name) and type(name) == "string" and name ~= ""
-            and name ~= UNKNOWNOBJECT and name ~= UNKNOWN and name ~= RETRIEVING_DATA then
-            npcNames[npcID] = name
-            return name
-        end
+    if issecretvalue(data) or not data or issecretvalue(data.lines) or not data.lines then return end
+    local first = data.lines[1]
+    if issecretvalue(first) or not first or issecretvalue(first.leftText) then return end
+    if first.leftText == nil and TooltipUtil and TooltipUtil.SurfaceArgs then
+        pcall(TooltipUtil.SurfaceArgs, first)
     end
-    return nil
+    local name = first.leftText
+    if usableName(name) then
+        npcNames[npcID] = name
+        return name
+    end
 end
 
 local function warmInstanceNames()
-    if not (CB.instanceNPCs and C_TooltipInfo and C_TooltipInfo.GetHyperlink)
+    if namesComplete or not (CB.instanceNPCs and C_TooltipInfo and C_TooltipInfo.GetHyperlink)
         or (IsInInstance and IsInInstance()) then
         return
     end
@@ -1508,6 +1540,8 @@ local function warmInstanceNames()
         elseif #missing > 0 and pass < 3 then
             queue, index, pass, missing = missing, 1, pass + 1, {}
             C_Timer.After(2, step)
+        elseif #missing == 0 then
+            namesComplete = true
         end
     end
     step()
@@ -1704,6 +1738,8 @@ local function buildRows(state)
     local draft
     if state.secret then
         local zone = state.secret.zone
+        state.instance = zone
+        state.canExpand = detailsEnabled and zone ~= nil
         local prepared = requested and zone and zone.prepared
         local result = secretAbilities(state, prepared)
         state.visible = not not prepared
@@ -1752,8 +1788,10 @@ end
 
 local function needsRefresh(state)
     if not state.canExpand or (state.tooltip == GameTooltip and not liveEnabled()) then return false end
+    if state.instance and state.instance ~= instanceWarm then return false end
     if not expanded() then return state.visible end
     if state.visible then return false end
+    if state.instance then return state.instance.prepared ~= nil end
     if state.paced then return state.prepared ~= nil end
     return dependenciesReady(state.dependencies)
 end
@@ -1771,6 +1809,16 @@ local function rebuildLive(state, primary)
     if structuredTooltips then
         local info = tooltip.GetPrimaryTooltipInfo and tooltip:GetPrimaryTooltipInfo()
         if issecretvalue(info) or (state.identity and state.identity ~= info) then return end
+        if info and state.identity and not issecretvalue(info.getterName) then
+            local getter = info.getterName
+            if getter == "GetWorldCursor" or (getter == "GetUnit" and state.secret) then
+                -- A direct rebuild can blank protected lines. Leave them intact
+                -- and request at most one native update for this tooltip build.
+                state.scheduled = true
+                tooltip:RefreshDataNextUpdate()
+                return
+            end
+        end
     elseif primary ~= state.identity then
         return
     end
@@ -1800,10 +1848,12 @@ local function armRefresh(state)
     end)
 end
 
-local function stateChanged(state)
-    if state.building or not state.canExpand or state.refreshArmed then return end
+local function stateChanged(state, modifierEvent)
+    if state.building or not state.canExpand or state.refreshArmed or state.scheduled then return end
     if not stateShown(state) then return end
-    if needsRefresh(state) then armRefresh(state) end
+    -- Sample the held keys on the next turn even if the key API still reports
+    -- the old state during the event. armRefresh coalesces and checks readiness.
+    if modifierEvent or needsRefresh(state) then armRefresh(state) end
 end
 
 local function prepareCombatDetails(job)
@@ -1904,12 +1954,14 @@ local function runCombatWarm()
     end
     if zone then
         zone.prepared = result
+        local live = states[GameTooltip]
+        if live and live.instance == zone then stateChanged(live) end
         return
     end
     owner = job.owner
     if not buildIsCurrent(job) then return end
     owner.prepared = result
-    -- World-cursor tooltips must wait for the next native build.
+    -- The scheduled native callback runs after this worker returns.
     -- Retain only the last completed public batch, not any secret match.
     completedWarm = { key = owner.warmKey, prepared = result, pins = owner.pins }
     stateChanged(owner)
@@ -2271,7 +2323,7 @@ function CB.InitializeTooltip()
         elseif event == "UPDATE_MOUSEOVER_UNIT" then
             if combatTrace then combatTrace.mouseovers = combatTrace.mouseovers + 1 end
         elseif event == "MODIFIER_STATE_CHANGED" then
-            for _, state in pairs(states) do stateChanged(state) end
+            for _, state in pairs(states) do stateChanged(state, true) end
         elseif event == "PLAYER_ENTERING_WORLD" then
             stopCombatWarm()
             completedWarm = nil
@@ -2288,6 +2340,8 @@ function CB.InitializeTooltip()
             end
         end
     end)
+    -- SavedVariables are available at ADDON_LOADED. Wait for
+    -- PLAYER_ENTERING_WORLD before deciding whether outdoor probes are safe.
+    restoreInstanceNames()
     syncInstanceWarm()
-    warmInstanceNames()
 end
